@@ -1,34 +1,64 @@
+# Heimdall
+
+Heimdall is a dashboard for your self-hosted apps.
+
+> **This guide is missing a step:** nothing here tells a web server to serve Heimdall permanently. `php artisan serve` is a development server that stops when you close the terminal. See the note at the end of the install section.
+
+## Install
+
 Create a new LXC (I used Ubuntu, but Debian should work).
 
-Go to “github.com/linuxserver/Heimdall/” and look for the link to the latest .tar.gz file and replace the link in the command below with that.
-If not, you’ll probably just have to update immediately after install.
-	
-	wget https://github.com/linuxserver/Heimdall/archive/refs/tags/2.4.12.tar.gz
-	tar xvzf v2.*.tar.gz
-	apt install php php-sqlite3 php-zip -y && apt-get update && apt-get upgrade -y && apt-get autoremove
-	cd Heimdall*/
-	php artisan serve
+Go to the [Heimdall releases page](https://github.com/linuxserver/Heimdall/releases), find the link to the latest `.tar.gz`, and use it in place of the link below. If you don't, you'll probably just have to update right after installing.
 
-If you get an error (something about ArrayInput.php line 135), you have to fix it by:
-Changing directories to find a file, edit the file by commenting out two lines of code, and then save and quit out of it to “apply” the changes, and then run a command to actually start the server service.
+```bash
+apt update && apt upgrade -y && apt install -y php php-sqlite3 php-zip
+wget https://github.com/linuxserver/Heimdall/archive/refs/tags/2.4.12.tar.gz
+tar xvzf 2.*.tar.gz
+cd Heimdall*/
+php artisan serve --host 0.0.0.0
+```
 
-	nano ./vendor/symfony/console/Input/ArrayInput.php
+`--host 0.0.0.0` makes the server reachable from other machines; without it, `php artisan serve` only listens on `127.0.0.1`. It serves on port 8000 by default, so Heimdall will be at `http://ipaddr:8000` (find the IP with `ip addr show`).
 
-Use ctrl+_ to “Jump To Line” and enter 135.  The two lines you have to comment out are as below:
+### If you get an error in ArrayInput.php
 
-	//} elseif ('-' === $key[0] {
-	//	$this->addShortOption(substr($key,1), $value);
+If you get an error mentioning `ArrayInput.php` line 135, edit that file and comment out two lines:
 
-Then reun the below line (Note: I had to run this twice for it to take)
+```bash
+nano ./vendor/symfony/console/Input/ArrayInput.php
+```
 
-	php artisan serve
+Use `Ctrl+_` to "Jump To Line" and enter `135`. Comment out these two lines by adding `//` in front of them:
 
-Now you can find Heimdall at the IP Address of the LXC (which you can find with ip addr show)
+```php
+//} elseif ('-' === $key[0]) {
+//	$this->addShortOption(substr($key, 1), $value);
+```
 
-It looks like I'm missing a step here and nothing has told php to use the Heimdall folder/files as the site.
-__________________________________________________________________________________________________________________
+Save and exit, then run the server again (I had to run it twice for it to take):
 
-To add apps, download “App Requests” (Enhanced or Foundation) from https://apps.heimdall.site/request then unzip and open WinSCP (or similar) and connect to Heimdall.
+```bash
+php artisan serve --host 0.0.0.0
+```
 
-“Upload” the extracted files to /opt/heimdall/app/SupportedApps/ then go to /opt/Heimdall in Terminal and run php artisan register:app all OR php artisan register:app APPNAME
-Then click the “Update App List” button when adding a new shortcut on Heimdall before adding the new app and you should be able to find it no problem.
+### The missing step
+
+To run Heimdall permanently, it should be served by a real web server (nginx or Apache with PHP-FPM) with its document root pointing at Heimdall's `public/` directory, similar to the nginx setup in the [Grocy guide](Grocy.md). I haven't written that part up yet.
+
+## Adding apps
+
+Download the "App Requests" archive (Enhanced or Foundation) from <https://apps.heimdall.site/request>, extract it, and use WinSCP (or similar) to connect to the Heimdall container.
+
+Upload the extracted files to `SupportedApps/` inside your Heimdall directory (e.g. `/opt/heimdall/app/SupportedApps/`, or wherever you extracted Heimdall). Then, from the Heimdall directory, register the apps:
+
+```bash
+php artisan register:app all
+```
+
+or, for a single app:
+
+```bash
+php artisan register:app APPNAME
+```
+
+Then, when adding a new shortcut in Heimdall, click the **Update App List** button before adding the new app, and you should be able to find it.

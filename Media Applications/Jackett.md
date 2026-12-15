@@ -1,31 +1,47 @@
-In a new Debian LXC, create a user "jackett" by running the following:
+# Jackett
 
-	adduser \
-		--system \
-		--gecos "jackett service" \
-		--disabled-password \
-		--group \
-		--home /var/lib/jackett \
-		jackett
+Jackett connects qBittorrent (and the *arr apps) to torrent trackers.
 
-Now extract and copy the release to a temp directory (updating the wget link as necessary):
+## Install
 
-	cd `mktemp -d`
-	wget https://github.com/Jackett/Jackett/releases/download/v0.20.1300/Jackett.Binaries.LinuxAMDx64.tar.gz
-	tar zxvf *.tar.gz
+In a new Debian LXC, create a `jackett` user:
 
-Copy the binaries to the user home and chown the directory:
+```bash
+adduser \
+	--system \
+	--gecos "jackett service" \
+	--disabled-password \
+	--group \
+	--home /var/lib/jackett \
+	jackett
+```
 
-	cp -r ./Jackett /var/lib/jackett
-	chown -R jackett:jackett /var/lib/jackett/Jackett
-	
-Now run the script:
-	
-	cd /var/lib/jackett/Jackett
-	./install_service_systemd.sh
+Now download and extract the release in a temp directory. Grab the link for the latest `Jackett.Binaries.LinuxAMDx64.tar.gz` from the [releases page](https://github.com/Jackett/Jackett/releases) and swap it in:
+
+```bash
+cd `mktemp -d`
+wget https://github.com/Jackett/Jackett/releases/download/v0.20.1300/Jackett.Binaries.LinuxAMDx64.tar.gz
+tar zxvf *.tar.gz
+```
+
+Copy the binaries to the user's home and `chown` the directory:
+
+```bash
+cp -r ./Jackett /var/lib/jackett
+chown -R jackett:jackett /var/lib/jackett/Jackett
+```
+
+Now run the service install script:
+
+```bash
+cd /var/lib/jackett/Jackett
+./install_service_systemd.sh
+```
 
 Verify the service is running:
-	
-	systemctl status jackett
-	
-Now you can access the WebUI via http://ipaddr:9117/UI/Dashboard
+
+```bash
+systemctl status jackett
+```
+
+Now you can access the WebUI at `http://ipaddr:9117/UI/Dashboard`

@@ -1,222 +1,301 @@
-Firstly, I have to say that this is just my combining of [TechnoTim's](https://docs.technotim.live/posts/NUT-server-guide/) Guide and [TheSmartHomeBook's Guide](https://www.thesmarthomebook.com/2022/09/02/setting-up-monitor-your-ups-proxmox-home-assistant/)
+# Network UPS Tools (NUT)
 
-Now, I'm installing this directly on my Proxmox host.  I probably shouldn't, and I should definitely probably use USB passthrough (detailed elsewhere in this repo), but both guides I found have me doing it directly on the Proxmox host, and I've had enough small issues with USB Passthrough to CTs that I've opted to go the basic-but-slightly-riskier route.  The good news is that nuking /etc/nut/*.* should be a pretty safe way to recover.  Plus, NUT is installed via apt, so "apt remove nut nut-client nut-server" should effectively finish the clean-up.
+NUT monitors your UPS over USB and can shut your server down cleanly when the battery runs low. It can also report the UPS status to Home Assistant.
 
-If you want to go the container route, then create a new Debian11-based LXC, follow my USB passthrough guide to give that LXC access to the UPS's USB cable, and then follow from here.
+This guide is my combination of [TechnoTim's guide](https://docs.technotim.live/posts/NUT-server-guide/) and [TheSmartHomeBook's guide](https://www.thesmarthomebook.com/2022/09/02/setting-up-monitor-your-ups-proxmox-home-assistant/).
 
-Start by plugging your UPS into your server via USB cable.  Typically it's USB-B to USB-A, for reference.
+## Host or container?
 
-Next, let's find that device.
+I'm installing this directly on my Proxmox host. I probably shouldn't, and I should probably use USB passthrough to a container instead, but both guides I found install it on the host, and I've had enough small issues with USB passthrough to CTs that I've gone the basic-but-slightly-riskier route. The good news is that NUT's config all lives in `/etc/nut/`, and NUT is installed via apt, so `apt purge nut nut-client nut-server` should cleanly undo it.
 
-	lsusb
-	
-Should output something like this:
+If you want to go the container route, create a new Debian LXC, follow the [USB Passthrough Notes](<../General Proxmox Setup and Notes/USB Passthrough Notes.md>) to give that LXC access to the UPS's USB connection, and then follow along from here.
 
-![image](https://user-images.githubusercontent.com/449075/231248768-16e86d4d-f558-409f-8e4c-dfe776022722.png)
+## Find the UPS
 
-My UPS is on Bus 004 Device 005.
+Plug your UPS into your server with its USB cable (typically USB-B to USB-A).
 
-To do an initial validation that NUT will work, I'd recommend the following (note, I've input "4:5" for [bus]:[device] in the below, because it's where my UPS is mounted).
+Next, find the device:
 
-	lsusb -v -s [bus]:[device]
+```bash
+lsusb
+```
 
-You should see an output like this:
+This should output something like this:
 
-![image](https://user-images.githubusercontent.com/449075/231249512-88b294b1-f855-4937-b39b-335ba47c2b44.png)
+![lsusb output](https://user-images.githubusercontent.com/449075/231248768-16e86d4d-f558-409f-8e4c-dfe776022722.png)
 
-If it looks like that, then NUT _should_ work fine once installed.
+My UPS is on Bus 004, Device 005.
 
-Next, we update (per usual) and then install NUT, NUT Client, and NUT Server:
-	
-	apt update && apt install -y nut nut-client nut-server
+For an initial check that NUT will work, run the following with your bus and device numbers (I'd use `4:5`):
 
-Now you're going to let NUT scan your server:
+```bash
+lsusb -v -s [bus]:[device]
+```
 
-	nut-scanner -U
-	
-and you're looking for an output like this:
+You should see output like this:
 
-![image](https://user-images.githubusercontent.com/449075/231250506-b1c909de-8358-41a1-b2be-ad05d1379375.png)
+![lsusb -v output](https://user-images.githubusercontent.com/449075/231249512-88b294b1-f855-4937-b39b-335ba47c2b44.png)
 
-The guides I've linked don't make a backup of the nut.conf file, but I'm going to just to be sure.  Then I'll edit it and add what I need.
+If it looks like that, NUT *should* work fine once installed.
 
-	cp /etc/nut/nut.conf /etc/nut/nut_backup.conf && cp /etc/nut/ups.conf /etc/nut/ups_backup.conf
-	nano /etc/nut/nut.conf
-	
-Change "Mode=none" to "Mode=netserver"  Now the other conf file:
+## Install NUT
 
-	nano /etc/nut/ups.conf
-	
-and paste in the below, and repalce what you need got from nut-scanner -U above:
+Update (per usual) and install NUT, NUT client, and NUT server:
 
-	pollinterval = 15
-	maxretry = 3
+```bash
+apt update && apt install -y nut nut-client nut-server
+```
 
-	offdelay = 120
-	ondelay = 240
+Now let NUT scan for your UPS:
 
-	NOW_PASTE_HERE_YOUR_OUTPUT_FROM_NUT-SCANNER-U
+```bash
+nut-scanner -U
+```
 
-To test, run the following command:
+You're looking for output like this:
 
-	upsdrvctl start
-	
-and you should get something that looks like this:
+![nut-scanner output](https://user-images.githubusercontent.com/449075/231250506-b1c909de-8358-41a1-b2be-ad05d1379375.png)
 
-![image](https://user-images.githubusercontent.com/449075/231256205-14be6a85-c850-4186-ab5c-06e0d297b031.png)
+## Configure NUT
 
-Now backup your upsd.conf file, create a new one, and past in the below to get your server listening on the right ports:
+The guides I've linked don't back up the original config files, but I'm going to, just to be sure.
 
-	mv /etc/nut/upsd.conf /etc/nut/upsd_backup.conf
-	nano /etc/nut/upsd.conf
-	
-		LISTEN 0.0.0.0 3493
-		LISTEN :: 3493
+### nut.conf
 
-Now it's time to set-up users:
-	
-	mv /etc/nut/upsd.users /etc/nut/upsd_backup.users
-	nano /etc/nut/upsd.users
-	
-Clear the file and replace with:
+```bash
+cp /etc/nut/nut.conf /etc/nut/nut_backup.conf && cp /etc/nut/ups.conf /etc/nut/ups_backup.conf
+nano /etc/nut/nut.conf
+```
 
-	[upsadmin]
-	password = insert.your.password.here
-	actions = SET
-	actions = FSD
-	instcmds = ALL
-	upsmon master
+Change `MODE=none` to:
 
-	[upsuser]
-	password = insert.your.password.here
-	upsmon slave
+```ini
+MODE=netserver
+```
 
-....and now we're setting up monitoring:
+### ups.conf
 
-	mv /etc/nut/upsmon.conf /etc/nut/upsmon_backup.conf
-	nano /etc/nut/upsmon.conf
+```bash
+nano /etc/nut/ups.conf
+```
 
-and paste in the below:
+Paste in the below, replacing the last line with the output you got from `nut-scanner -U` above:
 
-	RUN_AS_USER root
-	MONITOR apc@localhost 1 upsadmin insert.your.password.here master
+```ini
+pollinterval = 15
+maxretry = 3
 
-	MINSUPPLIES 1
-	SHUTDOWNCMD “/sbin/shutdown -h”
-	NOTIFYCMD /usr/sbin/upssched
-	POLLFREQ 4
-	POLLFREQALERT 2
-	HOSTSYNC 15
-	DEADTIME 24
-	MAXAGE 24
-	POWERDOWNFLAG /etc/killpower
+offdelay = 120
+ondelay = 240
 
-	NOTIFYMSG ONLINE “UPS %s on line power”
-	NOTIFYMSG ONBATT “UPS %s on battery”
-	NOTIFYMSG LOWBATT “UPS %s battary is low”
-	NOTIFYMSG FSD “UPS %s: forced shutdown in progress”
-	NOTIFYMSG COMMOK “Communications with UPS %s established”
-	NOTIFYMSG COMMBAD “Communications with UPS %s lost”
-	NOTIFYMSG SHUTDOWN “Auto logout and shutdown proceeding”
-	NOTIFYMSG REPLBATT “UPS %s battery needs to be replaced”
-	NOTIFYMSG NOCOMM “UPS %s is unavailable”
-	NOTIFYMSG NOPARENT “upsmon parent process died – shutdown impossible”
+NOW_PASTE_HERE_YOUR_OUTPUT_FROM_NUT-SCANNER-U
+```
 
-	NOTIFYFLAG ONLINE SYSLOG+WALL+EXEC
-	NOTIFYFLAG ONBATT SYSLOG+WALL+EXEC
-	NOTIFYFLAG LOWBATT SYSLOG+WALL+EXEC
-	NOTIFYFLAG FSD SYSLOG+WALL+EXEC
-	NOTIFYFLAG COMMOK SYSLOG+WALL+EXEC
-	NOTIFYFLAG COMMBAD SYSLOG+WALL+EXEC
-	NOTIFYFLAG SHUTDOWN SYSLOG+WALL+EXEC
-	NOTIFYFLAG REPLBATT SYSLOG+WALL
-	NOTIFYFLAG NOCOMM SYSLOG+WALL+EXEC
-	NOTIFYFLAG NOPARENT SYSLOG+WALL
+The name in square brackets at the top of the `nut-scanner` output (e.g. `[nutdev1]`) is your UPS's name. You can rename it to something friendlier (e.g. `[apc]`); just use the same name everywhere below.
 
-	RBWARNTIME 43200
-	NOCOMMWARNTIME 600
+To test, run:
 
-	FINALDELAY 5
-	
-Next we set up the scheduling:
-	
-	mv /etc/nut/upssched.conf /etc/nut/upssched_backup.conf
-	nano /etc/nut/upssched.conf
+```bash
+upsdrvctl start
+```
+
+You should get something that looks like this:
+
+![upsdrvctl start output](https://user-images.githubusercontent.com/449075/231256205-14be6a85-c850-4186-ab5c-06e0d297b031.png)
+
+### upsd.conf
+
+Back up `upsd.conf`, create a new one, and paste in the below to get the server listening on the right ports:
+
+```bash
+mv /etc/nut/upsd.conf /etc/nut/upsd_backup.conf
+nano /etc/nut/upsd.conf
+```
+
+```text
+LISTEN 0.0.0.0 3493
+LISTEN :: 3493
+```
+
+### upsd.users
+
+Now set up the users:
+
+```bash
+mv /etc/nut/upsd.users /etc/nut/upsd_backup.users
+nano /etc/nut/upsd.users
+```
+
+Paste in the below, with your own passwords:
+
+```ini
+[upsadmin]
+password = insert.your.password.here
+actions = SET
+actions = FSD
+instcmds = ALL
+upsmon master
+
+[upsuser]
+password = insert.your.password.here
+upsmon slave
+```
+
+> **Note:** NUT 2.8+ prefers `primary`/`secondary` instead of `master`/`slave`. Both work.
+
+### upsmon.conf
+
+Now set up monitoring:
+
+```bash
+mv /etc/nut/upsmon.conf /etc/nut/upsmon_backup.conf
+nano /etc/nut/upsmon.conf
+```
+
+Paste in the below. In the `MONITOR` line, replace `apc` with your UPS's name from `ups.conf`, and use the `upsadmin` password you set above.
+
+```text
+RUN_AS_USER root
+MONITOR apc@localhost 1 upsadmin insert.your.password.here master
+
+MINSUPPLIES 1
+SHUTDOWNCMD "/sbin/shutdown -h"
+NOTIFYCMD /usr/sbin/upssched
+POLLFREQ 4
+POLLFREQALERT 2
+HOSTSYNC 15
+DEADTIME 24
+MAXAGE 24
+POWERDOWNFLAG /etc/killpower
+
+NOTIFYMSG ONLINE "UPS %s on line power"
+NOTIFYMSG ONBATT "UPS %s on battery"
+NOTIFYMSG LOWBATT "UPS %s battery is low"
+NOTIFYMSG FSD "UPS %s: forced shutdown in progress"
+NOTIFYMSG COMMOK "Communications with UPS %s established"
+NOTIFYMSG COMMBAD "Communications with UPS %s lost"
+NOTIFYMSG SHUTDOWN "Auto logout and shutdown proceeding"
+NOTIFYMSG REPLBATT "UPS %s battery needs to be replaced"
+NOTIFYMSG NOCOMM "UPS %s is unavailable"
+NOTIFYMSG NOPARENT "upsmon parent process died - shutdown impossible"
+
+NOTIFYFLAG ONLINE SYSLOG+WALL+EXEC
+NOTIFYFLAG ONBATT SYSLOG+WALL+EXEC
+NOTIFYFLAG LOWBATT SYSLOG+WALL+EXEC
+NOTIFYFLAG FSD SYSLOG+WALL+EXEC
+NOTIFYFLAG COMMOK SYSLOG+WALL+EXEC
+NOTIFYFLAG COMMBAD SYSLOG+WALL+EXEC
+NOTIFYFLAG SHUTDOWN SYSLOG+WALL+EXEC
+NOTIFYFLAG REPLBATT SYSLOG+WALL
+NOTIFYFLAG NOCOMM SYSLOG+WALL+EXEC
+NOTIFYFLAG NOPARENT SYSLOG+WALL
+
+RBWARNTIME 43200
+NOCOMMWARNTIME 600
+
+FINALDELAY 5
+```
+
+### upssched.conf
+
+Next, set up the scheduling:
+
+```bash
+mv /etc/nut/upssched.conf /etc/nut/upssched_backup.conf
+nano /etc/nut/upssched.conf
+```
 
 And paste in this:
 
-	CMDSCRIPT /etc/nut/upssched-cmd
-	PIPEFN /etc/nut/upssched.pipe
-	LOCKFN /etc/nut/upssched.lock
+```text
+CMDSCRIPT /etc/nut/upssched-cmd
+PIPEFN /etc/nut/upssched.pipe
+LOCKFN /etc/nut/upssched.lock
 
-	AT ONBATT * START-TIMER onbatt 30
-	AT ONLINE * CANCEL-TIMER onbatt online
-	AT ONBATT * START-TIMER earlyshutdown 30
-	AT LOWBATT * EXECUTE onbatt
-	AT COMMBAD * START-TIMER commbad 30
-	AT COMMOK * CANCEL-TIMER commbad commok
-	AT NOCOMM * EXECUTE commbad
-	AT SHUTDOWN * EXECUTE powerdown
-	AT SHUTDOWN * EXECUTE powerdown
+AT ONBATT * START-TIMER onbatt 30
+AT ONLINE * CANCEL-TIMER onbatt online
+AT ONBATT * START-TIMER earlyshutdown 30
+AT ONLINE * CANCEL-TIMER earlyshutdown
+AT LOWBATT * EXECUTE onbatt
+AT COMMBAD * START-TIMER commbad 30
+AT COMMOK * CANCEL-TIMER commbad commok
+AT NOCOMM * EXECUTE commbad
+AT SHUTDOWN * EXECUTE powerdown
+```
 
-Now, scheduling commands
+> **Note:** The `earlyshutdown` timer shuts the server down after **30 seconds** on battery. That's aggressive; raise the number (in seconds) if you'd rather ride out short outages.
 
-	nano /etc/nut/upssched-cmd
+### upssched-cmd
 
-paste this in:
+Now the script that runs the scheduled commands:
 
-	#!/bin/sh
-	 case $1 in
-		   onbatt)
-			  logger -t upssched-cmd "UPS running on battery"
-			  ;;
-		   earlyshutdown)
-			  logger -t upssched-cmd "UPS on battery too long, early shutdown"
-			  /usr/sbin/upsmon -c fsd
-			  ;;
-		   shutdowncritical)
-			  logger -t upssched-cmd "UPS on battery critical, forced shutdown"
-			  /usr/sbin/upsmon -c fsd
-			  ;;
-		   upsgone)
-			  logger -t upssched-cmd "UPS has been gone too long, can't reach"
-			  ;;
-		   *)
-			  logger -t upssched-cmd "Unrecognized command: $1"
-			  ;;
-	 esac
-	 
-Now, we're really coming in to the final stretch!!  We have to make it executable....because why wouldn't we?
+```bash
+nano /etc/nut/upssched-cmd
+```
 
-	chmod +x /etc/nut/upssched-cmd
+Paste this in:
 
-That’s it. Now you can either reboot the system --- which both guides suggest, but mine is a pain to reboot, so, I just run through the following commands (pause after each upsdrvctl command, they take a moment).
+```bash
+#!/bin/sh
+case $1 in
+    onbatt)
+        logger -t upssched-cmd "UPS running on battery"
+        ;;
+    earlyshutdown)
+        logger -t upssched-cmd "UPS on battery too long, early shutdown"
+        /usr/sbin/upsmon -c fsd
+        ;;
+    shutdowncritical)
+        logger -t upssched-cmd "UPS on battery critical, forced shutdown"
+        /usr/sbin/upsmon -c fsd
+        ;;
+    upsgone)
+        logger -t upssched-cmd "UPS has been gone too long, can't reach"
+        ;;
+    *)
+        logger -t upssched-cmd "Unrecognized command: $1"
+        ;;
+esac
+```
 
-	service nut-server restart
-	service nut-client restart
-	systemctl restart nut-monitor
-	upsdrvctl stop
-	upsdrvctl start
+Now we're really coming into the final stretch! Make it executable (because why wouldn't we have to?):
 
-Now, you can test to validate it's working.  Below, your server name in the above command is whatever you called it in the ups.conf file.  In my case, it's "nutdev1"
+```bash
+chmod +x /etc/nut/upssched-cmd
+```
 
-	upsc [your.server.name]@localhost
+## Start it up
 
-You should get an output that has a bunch of criteria names (battery.charge, battery.charge.low, battery.charge.warning, etc) and values for each, and then no real "failures" showing up.  If you have any failures, go back and see what happened.
+That's it. Now you can reboot the system, which both guides suggest. Mine is a pain to reboot, so I just run the following commands instead (pause after each `upsdrvctl` command; they take a moment):
 
-[TechnoTim's Ultimate Guide]{https://www.youtube.com/watch?v=vyBP7wpN72c) is absolutely awesome, and worth checking out.
+```bash
+systemctl restart nut-server
+systemctl restart nut-client
+systemctl restart nut-monitor
+upsdrvctl stop
+upsdrvctl start
+```
 
-___________________________________________________________________________________________________________________________________
+Now test that it's working. Use your UPS's name from `ups.conf` (in my case, `nutdev1`):
 
-Now, linking to HomeAssistant:
+```bash
+upsc [your.ups.name]@localhost
+```
 
-You simply add the "Network UPS Tools (NUT)" Integration.  When you click to add it, it will ask what the address is, plus the username and password.
+You should get a bunch of variable names (`battery.charge`, `battery.charge.low`, `battery.charge.warning`, etc.) with a value for each, and no real failures. If you have any failures, go back and see what happened.
 
-Since I installed it on my Proxmox host, the "127.0.0.1" or "localhost" address is wrong, and it won't autofill.  Use the address of your Proxmox Host (or LXC) as the Host address.
+[TechnoTim's Ultimate Guide](https://www.youtube.com/watch?v=vyBP7wpN72c) is absolutely awesome, and worth checking out.
 
-My username was "upsadmin" as defined in the /etc/nut/upsd.users file, and my password is the same as what I typed into that file.  Port should come filled in with 3493, which is correct unless you changed it in the earlier steps.
+---
 
-![image](https://user-images.githubusercontent.com/449075/231262501-fcfa8eee-5b92-4040-be0e-d1b9aad8cd8b.png)
+## Linking to Home Assistant
 
-That's it.  You should have it on Home Assistant and have everything
+Add the **Network UPS Tools (NUT)** integration. When you add it, it will ask for the host address, plus the username and password.
 
+Since I installed NUT on my Proxmox host, `127.0.0.1`/`localhost` is wrong and won't autofill. Use the address of your Proxmox host (or LXC) as the host address.
+
+My username was `upsadmin`, as defined in `/etc/nut/upsd.users`, and the password is what I typed into that file. The port should come filled in as `3493`, which is correct unless you changed it earlier.
+
+![Home Assistant NUT integration](https://user-images.githubusercontent.com/449075/231262501-fcfa8eee-5b92-4040-be0e-d1b9aad8cd8b.png)
+
+That's it. You should now have your UPS in Home Assistant.

@@ -1,57 +1,77 @@
-There's a great overall sript at wiki.servarr.com for installing Lidarr, Sonarr, Radarr, Prowlarr, Readarr, and Whisparr...
+# Prowlarr
 
-but I'll show the hands-on version here because the big install script doesn't create a CT per app
+Prowlarr connects your download client and *arr apps to torrent trackers and Usenet indexers, similar to Jackett.
 
-On a new Debian CT, let's check for updates and install some prereq's:
+There's a great all-in-one script on [wiki.servarr.com](https://wiki.servarr.com) for installing Lidarr, Sonarr, Radarr, Prowlarr, Readarr, and Whisparr, but I'll show the hands-on version here, because the big install script doesn't create a CT per app.
 
-	apt update && apt upgrade -y && apt autoremove
-	apt install sudo curl sqlite3
-	apt update && apt upgrade -y && apt autoremove
-	
-Now we need to create a Prowlarr user, Prowlarr group, and a directory for Prowlarr to use later on.
+## Install
 
-	sudo adduser -m prowlarr
-	sudo groupadd prowlarr
-	sudo usermod -a -G prowlarr prowlarr
-	mkdir /var/lib/prowlarr
-	
-Now download the correct binaries for your system.  I'm assuming you're using AMD64 architecture, but change as needed.
+On a new Debian CT, check for updates and install some prerequisites:
 
-After download, you uncompress the files and move to /opt/
+```bash
+apt update && apt upgrade -y && apt autoremove -y
+apt install -y curl sqlite3
+```
 
-	wget --content-disposition 'http://prowlarr.servarr.com/v1/update/develop/updatefile?os=linux&runtime=netcore&arch=x64'
-	tar -xvzf Prowlarr*.linux*.tar.gz
-	sudo mv Prowlarr/ /opt
-	
+Now create a `prowlarr` user and group, with a home directory (`/var/lib/prowlarr`) that Prowlarr will use for its data:
+
+```bash
+adduser \
+	--system \
+	--disabled-password \
+	--group \
+	--home /var/lib/prowlarr \
+	prowlarr
+```
+
+Now download the binaries for your system. I'm assuming you're on AMD64 (x64); change `arch=` as needed. Then extract the files and move them to `/opt/`:
+
+```bash
+wget --content-disposition 'http://prowlarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=x64'
+tar -xvzf Prowlarr*.linux*.tar.gz
+mv Prowlarr/ /opt
+```
+
 Now set the permissions:
 
-	sudo chown prowlarr:prowlarr -R /opt/Prowlarr
+```bash
+chown prowlarr:prowlarr -R /opt/Prowlarr
+```
 
-Now configure to run as a service by creating a service file:
+## Run Prowlarr as a service
 
-	nano /etc/systemd/system/prowlarr.service
-	
-....and copy/paste in the below:
+Create a service file:
 
-	[Unit]
-	Description=Prowlarr Daemon
-	After=syslog.target network.target
-	[Service]
-	User=prowlarr
-	Group=prowlarr
-	Type=simple
+```bash
+nano /etc/systemd/system/prowlarr.service
+```
 
-	ExecStart=/opt/Prowlarr/Prowlarr -nobrowser -data=/var/lib/prowlarr/
-	TimeoutStopSec=20
-	KillMode=process
-	Restart=on-failure
-	[Install]
-	WantedBy=multi-user.target
-	
-Now reload the systemd daemon, enable the service, and remove the downloaded tarball file to free up some space:
+...and copy/paste in the below:
 
-	systemctl -q daemon-reload
-	systemctl enable --now -q prowlarr
-	rm Prowlarr*.linux*.tar.gz
-	
-Now you should be up-and running with Prowlarr. Accessing the WebUI should be as simple as visiting http://ipaddr:9696
+```ini
+[Unit]
+Description=Prowlarr Daemon
+After=syslog.target network.target
+
+[Service]
+User=prowlarr
+Group=prowlarr
+Type=simple
+ExecStart=/opt/Prowlarr/Prowlarr -nobrowser -data=/var/lib/prowlarr/
+TimeoutStopSec=20
+KillMode=process
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Now reload systemd, enable and start the service, and remove the downloaded tarball to free up some space:
+
+```bash
+systemctl -q daemon-reload
+systemctl enable --now -q prowlarr
+rm Prowlarr*.linux*.tar.gz
+```
+
+Now you should be up and running with Prowlarr. Access the WebUI at `http://ipaddr:9696`

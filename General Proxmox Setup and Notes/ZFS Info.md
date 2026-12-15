@@ -1,72 +1,106 @@
-To create Mount Points in an LXC container in Proxmox, simply go to the Proxmox Host Shell and navigate type in:
+# ZFS Info
 
-	nano /etc/pve/lxc/XXX.conf
+General information on ZFS setup, checking status, and handling large amounts of data.
 
-Where XXX is the number assigned to your LXC Container in PVE.
+## Mount points in an LXC
 
-Then, add a mount point line to the config file: (assuming "ZFSPool1" is the name of your ZFS Pool and "media" is the name of your dataset)
+To give an LXC container access to a ZFS dataset, open the Proxmox host shell and edit the container's config:
 
-	mp0: /ZFSPool1/media,mp=/mnt/media
-	mp1: /ZFSPool1/XXXX,mp=/mnt/YYYY
+```bash
+nano /etc/pve/lxc/XXX.conf
+```
 
-Where XXXX, YYYY are just the names of the directories/data sets you want to add.
-You can keep adding lines for more mount points.  For example, you can easily keep going and add a “Shows” mount point by adding the line
-	mp2: /ZFSPool1/Shows,mp=/mnt/Shows
+Where `XXX` is the ID of your LXC container in PVE.
 
-When you’re done adding lines, just hit Ctrl+X to exit, Y to save, and then Enter to exit.
-Note: Do not use spaces in the directory or dataset names.  There might be a way to do it, but I haven’t yet.
-____________________________________________________________________________
+Then add a mount point line to the config file. This assumes `ZFSPool1` is the name of your ZFS pool and `media` is the name of your dataset:
 
-To create, rename, or destroy ZFS Datasets, use:
-	
-	zfs create ZFSPool1/YYYY
-	zfs destroy ZFSPool1/XXXX
-	zfs rename ZFSPool1/XXXX ZFSPool1/YYYY
+```text
+mp0: /ZFSPool1/media,mp=/mnt/media
+mp1: /ZFSPool1/XXXX,mp=/mnt/YYYY
+```
 
-Where XXXX is the name of the existing Dataset, and YYYY is the name you want the dataset to be.  Notice the lack of leading slashes on the ZFS dataset locations.
-____________________________________________________________________________
+Where `XXXX` and `YYYY` are the names of the datasets/directories you want to add.
 
-To check the current status of all ZFS Pools, use:
+You can keep adding lines for more mount points. For example, to add a `Shows` mount point:
+
+```text
+mp2: /ZFSPool1/Shows,mp=/mnt/Shows
+```
+
+When you're done adding lines, hit `Ctrl+X`, `Y`, `Enter` to save and exit. Restart the container for the mount points to show up.
+
+> **Note:** Don't use spaces in the directory or dataset names. There might be a way to make it work, but I haven't found it.
+
+## Create, rename, or destroy datasets
+
+```bash
+zfs create ZFSPool1/YYYY
+zfs destroy ZFSPool1/XXXX
+zfs rename ZFSPool1/XXXX ZFSPool1/YYYY
+```
+
+Where `XXXX` is the name of the existing dataset, and `YYYY` is the name you want the dataset to have. Notice there are no leading slashes on the dataset names.
+
+## Check pool status
+
+```bash
 zpool status
-This will list information in the following way:
-“ZFS Pool Name”
-	“ZFS Pool VDev0 Name”
-		“Disk0 in vDev”
-		“Disk1 in vDev”
-….etc
-____________________________________________________________________________
+```
 
-To see what ZFS Datasets you have, use:
-	zfs list
-This will simply list the datasets in each ZFS Pool
-____________________________________________________________________________
+This lists information like this:
 
-To safely move data from one point to another, the “RSync” command is the best.
-The trailing slash on the “From” directory is CRITICAL
+```text
+ZFS Pool Name
+    ZFS Pool VDev0 Name
+        Disk0 in vDev
+        Disk1 in vDev
+...etc
+```
 
-	rsync -rva /ZFSPool1/storage/subvol-100-disk-0/XXXX/ /ZFSPool1
-____________________________________________________________________________
+## List datasets
 
-To replace a drive in your ZPool:
+```bash
+zfs list
+```
 
-It's simple, you just run:
-	
-	zpool replace ZFSPOOLNAME DRIVE_YOU_WANT_GONE DRIVE_YOU_WANT_TO_USE
+This simply lists the datasets in each ZFS pool.
 
-At least for me, when I run "zpool status ZFSPOOLNAME" I get a bunch of wwn-0x5000???? type names for my drives.  I'm like 90% sure that's because I'm passing them through an HBA.
+## Move data safely
 
-Either way, the way to figure out how to replace which drive is to figure out which drive you want to replace (like /dev/sda) and then figure out its /dev/disk/by-id/? address.  To do this, run:
+`rsync` is the best way to move data from one place to another.
 
-	udevadm info --query=all --name=/dev/sda
-	
-Nearly at the bottom will be a line called "DEVLINKS" that lists the /dev/disk/by-id name in both wwn- format and ata-DRIVE_SKU-SERIAL_NUMBER format.
+The trailing slash on the "from" directory is **critical**: with it, the *contents* of the directory are copied; without it, the directory itself is copied into the destination.
 
-What matters is that you get the by-id/wwn- format number written down.
+```bash
+rsync -rva /ZFSPool1/storage/subvol-100-disk-0/XXXX/ /ZFSPool1
+```
 
-You can also use the following command and follow the output to find the same corresponding info:
+## Replace a drive in a pool
 
-	ls /dev/disk/by-id -ahl
+It's simple; you just run:
 
-Do this for both drives as wwn- is more stable than /dev/sd# formatting.  Then your command will look like below.  Remember, the drive you're taking out is the first one, and you're replacing that drive with the second disk in the command:
+```bash
+zpool replace ZFSPOOLNAME DRIVE_YOU_WANT_GONE DRIVE_YOU_WANT_TO_USE
+```
 
-	zpool replace ZFSPOOLNAME /dev/disk/by-id/wwn-0x5000######### /dev/disk/by-id/wwn-0x5000#########
+At least for me, `zpool status ZFSPOOLNAME` shows a bunch of `wwn-0x5000...` style names for my drives. I'm about 90% sure that's because I'm passing them through an HBA.
+
+Either way, figure out which drive you want to replace (like `/dev/sda`), then find its `/dev/disk/by-id/` name:
+
+```bash
+udevadm info --query=all --name=/dev/sda
+```
+
+Nearly at the bottom is a line called `DEVLINKS` that lists the `/dev/disk/by-id` names in both `wwn-` format and `ata-DRIVE_SKU-SERIAL_NUMBER` format. Write down the `wwn-` one.
+
+You can also follow the output of this command to find the same info:
+
+```bash
+ls -ahl /dev/disk/by-id
+```
+
+Do this for both drives, because `wwn-` names are more stable than `/dev/sd#` names. Your command will then look like the one below. Remember, the drive you're taking out is the first one, and the drive replacing it is the second one:
+
+```bash
+zpool replace ZFSPOOLNAME /dev/disk/by-id/wwn-0x5000######### /dev/disk/by-id/wwn-0x5000#########
+```

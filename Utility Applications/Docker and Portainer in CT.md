@@ -1,53 +1,79 @@
-To install Docker and Portainer: (stolen shamelessly from docs.docker.com)
+# Docker and Portainer in an LXC
 
-Create a privileged Debian CT but DO NOT START it.  Before you start it, you need to enable Nesting and Fuse, which can be done in the GUI or via CLI.
+Sets up Docker and Portainer in an LXC on Proxmox. Mostly stolen shamelessly from [docs.docker.com](https://docs.docker.com/engine/install/debian/).
 
-To do it in the GUI, select the newly created Docker/Portainer CT and select "Options" in the second column.
+## Create the container
 
-Select the "Features" row and click the "Edit" button across the top.  Now select "Nesting" and select "Fuse" and hit "OK"
+Create a privileged Debian CT, but **do not start it**. Before you start it, you need to enable **Nesting** and **FUSE**, which can be done in the GUI or the CLI.
 
+**GUI:** Select the new CT and click **Options** in the second column. Select the **Features** row and click **Edit** across the top. Check **Nesting** and **FUSE**, then hit **OK**.
 
-To do it in CLI, go to your Proxmox Host Console and run the below, where ???? is the CT number.
-	
-	nano /etc/pve/lxc/????.conf
+**CLI:** In your Proxmox host console, run the below, where `????` is the CT number:
 
-Next, add this line(s) to the bottom of the config file:
-	
-	features: nesting=1
-	features: fuse=1
-	
-Now that Nesting has been enabled, start the container and do the usual updating before you start:
-	
-	apt update && apt upgrade -y && apt autoremove
+```bash
+nano /etc/pve/lxc/????.conf
+```
 
-Then install some prereqs and add Docker’s official GPG key:
-	
-	apt install -y ca-certificates curl gnupg lsb-release fuse-overlayfs && \
-	apt update && apt upgrade -y && apt autoremove -y && \
-	curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+Add this line to the bottom of the config file (both features go on one line; a second `features:` line would replace the first):
 
-Now use the following command to set up the stable repository.
-	
-	echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/debian $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+```text
+features: fuse=1,nesting=1
+```
 
-Now install Docker Engine:
-	
-	apt update && apt install -y docker-ce docker-ce-cli containerd.io
+## Install Docker
 
-Now to install Portainer, you create the volume and then download and install the Portainer Server container:
-	
-	docker volume create portainer_data
-Then:
+Start the container and do the usual updating:
 
-	docker run -d -p 8000:8000 -p 9000:9000 --name portainer --restart=always -v /var/run/docker.sock:/var/run/docker.sock -v portainer_data:/data cr.portainer.io/portainer/portainer-ce:latest
-	    
-	    
-Now you have to modify a file to enable overlayfs by opening the file in nano and changing a line:
+```bash
+apt update && apt upgrade -y && apt autoremove -y
+```
 
-	nano /etc/docker/daemon.json
-	
-....and set "storage-driver" to "fuse-overlayfs."
+Then install some prerequisites and add Docker's official GPG key:
 
-Now restart the container.
+```bash
+apt install -y ca-certificates curl gnupg lsb-release fuse-overlayfs && \
+curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+```
 
-To access the Portainer WebUI, go to http://ipaddr:9443/
+Set up the stable repository:
+
+```bash
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/debian $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+```
+
+Install Docker Engine:
+
+```bash
+apt update && apt install -y docker-ce docker-ce-cli containerd.io
+```
+
+## Use the fuse-overlayfs storage driver
+
+Create (or edit) Docker's daemon config:
+
+```bash
+nano /etc/docker/daemon.json
+```
+
+and make it contain:
+
+```json
+{
+  "storage-driver": "fuse-overlayfs"
+}
+```
+
+Then restart the container (or run `systemctl restart docker`).
+
+> **Note:** Newer Proxmox/Docker combinations often work fine with the default `overlay2` driver. If Docker starts and `docker info` shows `overlay2` without errors, you can skip this step.
+
+## Install Portainer
+
+Create the volume, then download and run the Portainer Server container:
+
+```bash
+docker volume create portainer_data
+docker run -d -p 8000:8000 -p 9443:9443 --name portainer --restart=always -v /var/run/docker.sock:/var/run/docker.sock -v portainer_data:/data portainer/portainer-ce:latest
+```
+
+To access the Portainer WebUI, go to `https://ipaddr:9443/`

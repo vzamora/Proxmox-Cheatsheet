@@ -1,51 +1,102 @@
-To Install OctoPrint:
+# OctoPrint
 
-Create a new VM on Debian.  I’m doing this with no GUI for a more lightweight install, similar to what would be a Debian 11 “Server” distro.
+OctoPrint runs in a VM and connects to your 3D printer over USB. This replaces needing a dedicated Raspberry Pi to manage your printer wirelessly.
 
-Deselect the GUI during install, but install SSH.  I’m using a 16GB hard drive, 2GB ram, and 2 cores.  Should be overkill compared to a Pi.
+## Create the VM
 
-Create a second user called “pi” - the installer should walk you through that.  Initially, log in as root.
+Create a new Debian VM. I'm doing this with no desktop for a more lightweight install, similar to a Debian "server" install.
 
-Make sure you have Python3 installed by running:
+During install, deselect the desktop environment, but install the SSH server. I'm using a 16 GB disk, 2 GB RAM, and 2 cores, which should be overkill compared to a Pi.
 
-	python3 --version
-	
-If not, install using apt-get install python3
+Create a second user called `pi`; the installer should walk you through that. Initially, log in as `root`.
 
-Make user ‘pi’ a sudo, and install sudo
+Pass the printer's USB connection through to the VM (**Hardware > Add > USB Device** in Proxmox).
 
-	usermod -aG sudo pi
-	apt-get install sudoer
-	logout
+## Prepare the system
 
-Then, log in as user ‘pi’ and run:
-	
-	cd ~
-	sudo apt update
-	sudo apt install python3-pip python3-dev python3-setuptools python3-venv git libyaml-dev build-essential
-	mkdir OctoPrint && cd OctoPrint
-	python3 -m venv venv
-	source venv/bin/activate
+Make sure you have Python 3 installed:
 
-Now you have all of the prereqs and have started creating the system, and you’ve created a Virtual Environment (venv) for OctoPrint to run in.
+```bash
+python3 --version
+```
 
-Now time to install OctoPrint
-	
-	pip install pip --upgrade
-	pip install octoprint
+If not, install it with `apt install python3`.
 
-Now, to make sure the user ‘pi’ can dialout AND use serial ports, add it to those groups by:
-	
-	sudo usermod -a -G tty pi
-	sudo usermod -a -G dialout pi
+Install `sudo`, make `pi` a sudoer, and log out:
 
-Now exit the venv by running:
-	
-	deactivate
-	
-Then run the following to create the service, and then enable the service:
-	
-	wget https://github.com/OctoPrint/OctoPrint/raw/master/scripts/octoprint.service && sudo mv octoprint.service /etc/systemd/system/octoprint.service
-	sudo systemctl enable octoprint.service
+```bash
+apt install -y sudo
+usermod -aG sudo pi
+logout
+```
 
-Now you can access the WebUI by visiting http://ipaddr:80
+## Install OctoPrint
+
+Log in as `pi` and run:
+
+```bash
+cd ~
+sudo apt update
+sudo apt install -y python3-pip python3-dev python3-setuptools python3-venv git libyaml-dev build-essential
+mkdir OctoPrint && cd OctoPrint
+python3 -m venv venv
+source venv/bin/activate
+```
+
+Now you have all the prerequisites, and you've created a virtual environment (venv) for OctoPrint to run in.
+
+Now install OctoPrint:
+
+```bash
+pip install pip --upgrade
+pip install octoprint
+```
+
+Make sure `pi` can use serial ports by adding it to the `tty` and `dialout` groups:
+
+```bash
+sudo usermod -a -G tty pi
+sudo usermod -a -G dialout pi
+```
+
+Now exit the venv:
+
+```bash
+deactivate
+```
+
+## Run OctoPrint as a service
+
+Create the service file:
+
+```bash
+sudo nano /etc/systemd/system/octoprint.service
+```
+
+Paste in the below:
+
+```ini
+[Unit]
+Description=The snappy web interface for your 3D printer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment="LC_ALL=C.UTF-8"
+Environment="LANG=C.UTF-8"
+Type=exec
+User=pi
+ExecStart=/home/pi/OctoPrint/venv/bin/octoprint serve
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then enable and start it:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now octoprint.service
+```
+
+Now you can access the WebUI at `http://ipaddr:5000`

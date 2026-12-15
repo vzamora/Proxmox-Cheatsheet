@@ -1,49 +1,74 @@
-To install Radarr:
-Install sqlite3, a prereq for Radarr:
+# Radarr
 
-	apt-get update && apt-get upgrade -y && apt-get autoremove && apt install curl mediainfo sqlite3 -y
+Radarr tracks upcoming/wanted movies and downloads them automatically with qBittorrent.
 
-Download the latest file
+## Install
 
-	wget --content-disposition 'http://radarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=x64'
+In a new Debian LXC, update and install the prerequisites (`sqlite3` is required by Radarr):
 
-Uncompress the tarball
+```bash
+apt update && apt upgrade -y && apt autoremove -y && apt install -y curl mediainfo sqlite3
+```
 
-	tar -xvzf Radarr*.linux*.tar.gz
+Download the latest release:
 
-Move the files to /opt:
+```bash
+wget --content-disposition 'http://radarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=x64'
+```
 
-	mv Radarr /opt
-	adduser radarr
-	chown radarr:radarr -R /opt/Radarr
-____________________________________________________________________________
-To make Radarr a service and start on boot
-Create a new document by:
-	
-	nano /etc/systemd/system/radarr.service
+Extract the tarball:
 
-Then add the following information into the blank document:
+```bash
+tar -xvzf Radarr*.linux*.tar.gz
+```
 
-	[Unit]
-	Description=Radarr Daemon
-	After=syslog.target network.target
-	[Service]
-	Type=simple
-	ExecStart=/opt/Radarr/Radarr -nobrowser -data=/var/lib/radarr/
-	TimeoutStopSec=20
-	KillMode=process
-	Restart=always
-	[Install]
-	WantedBy=multi-user.target
+Move the files to `/opt`, create a `radarr` user, and give it the files:
 
-Then refresh your Daemon List:
+```bash
+mv Radarr /opt
+adduser radarr
+chown radarr:radarr -R /opt/Radarr
+```
 
-	systemctl -q daemon-reload
+## Run Radarr as a service
 
-Then start the service and verify by running:
-	
-	systemctl enable --now radarr.service
+Create a new service file:
 
-	systemctl status radarr.service
+```bash
+nano /etc/systemd/system/radarr.service
+```
 
-Now you can access the WebUI by going to: http://ipaddr:7878
+Then add the following to the blank file:
+
+```ini
+[Unit]
+Description=Radarr Daemon
+After=syslog.target network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/Radarr/Radarr -nobrowser -data=/var/lib/radarr/
+TimeoutStopSec=20
+KillMode=process
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+> **Note:** This service runs Radarr as `root` (there's no `User=` line), which sidesteps permission issues with bind-mounted media. To run it as the `radarr` user instead, add `User=radarr` and `Group=radarr` under `[Service]`, then `mkdir /var/lib/radarr && chown radarr:radarr /var/lib/radarr`, and make sure that user can write to your media folders.
+
+Then reload systemd:
+
+```bash
+systemctl -q daemon-reload
+```
+
+Then enable and start the service, and check on it:
+
+```bash
+systemctl enable --now radarr.service
+systemctl status radarr.service
+```
+
+Now you can access the WebUI at `http://ipaddr:7878`

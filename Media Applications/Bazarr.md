@@ -1,41 +1,65 @@
-In a new Debian LXC, update then install prerequisites:
+# Bazarr
 
-	apt update && apt upgrade -y && apt-get install libxml2-dev libxslt1-dev python3-libxml2 python3-lxml unrar-free ffmpeg libatlas-base-dev python3-pip unzip
+Bazarr finds and downloads subtitles, and links with Sonarr and Radarr.
 
-Then download and unzip the latest bazarr
-	
-	wget https://github.com/morpheus65535/bazarr/releases/latest/download/bazarr.zip
-	unzip -q bazarr.zip -d /opt/bazarr
+## Install
 
-cd to the folder of you unzipped bazarr into and install the requirements per the requirements.txt file:
-	
-	cd /opt/bazarr
-	python3 -m pip install -r requirements.txt
+In a new Debian LXC, update and install the prerequisites:
 
-Start Bazarr with:
-	
-	python3 bazarr.py
-___________________________________________________________________________
-To make Bazarr a service, create a new service file by:
+```bash
+apt update && apt upgrade -y && apt install -y libxml2-dev libxslt1-dev python3-libxml2 python3-lxml unrar-free ffmpeg libatlas-base-dev python3-pip unzip
+```
 
-	nano /etc/systemd/system/bazarr.service
+Then download and unzip the latest Bazarr:
 
-And then copy/pasting the following in:
+```bash
+wget https://github.com/morpheus65535/bazarr/releases/latest/download/bazarr.zip
+unzip -q bazarr.zip -d /opt/bazarr
+```
 
-	[Unit]
-	Description=My test service
-	After=multi-user.target
+`cd` to the folder you unzipped Bazarr into and install its requirements from `requirements.txt`:
 
-	[Service]
-	Type=simple
-	Restart=always
-	ExecStart=/usr/bin/python3 /opt/bazarr/bazarr.py
+```bash
+cd /opt/bazarr
+python3 -m pip install -r requirements.txt
+```
 
-	[Install]
-	WantedBy=multi-user.target
+> **Note:** On Debian 12 and newer, `pip` refuses to install into the system Python ("externally-managed-environment"). Either add `--break-system-packages` to the command above, or install Bazarr into a virtual environment (in which case, use the venv's `python3` in the service file below too).
 
-Then hit Ctrl+, Y, Enter to save, confirm, and quit nano.  Then you need to enable, start, and check on the service:
-	
-	systemctl -q daemon-reload && systemctl enable --now bazarr.service && systemctl status bazarr.service
+Start Bazarr to make sure it runs (`Ctrl+C` to stop it):
 
-To access Bazarr's WebUI, visit http://ipaddr:6767
+```bash
+python3 bazarr.py
+```
+
+## Run Bazarr as a service
+
+Create a new service file:
+
+```bash
+nano /etc/systemd/system/bazarr.service
+```
+
+And copy/paste the following in:
+
+```ini
+[Unit]
+Description=Bazarr Daemon
+After=multi-user.target
+
+[Service]
+Type=simple
+Restart=always
+ExecStart=/usr/bin/python3 /opt/bazarr/bazarr.py
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Hit `Ctrl+X`, `Y`, `Enter` to save and quit nano. Then reload systemd, enable and start the service, and check on it:
+
+```bash
+systemctl -q daemon-reload && systemctl enable --now bazarr.service && systemctl status bazarr.service
+```
+
+To access Bazarr's WebUI, visit `http://ipaddr:6767`

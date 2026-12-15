@@ -1,96 +1,142 @@
-Create a new Debian container, and install sudo and run updates:
-	
-	apt install sudo && apt update && apt upgrade -y && apt autoremove
+# qBittorrent
 
-Then install qbittorrent-nox using the provided/official script:
+qBittorrent (`qbittorrent-nox`) is a BitTorrent client with a WebUI and RSS feed support.
 
-	bash <(curl -sL usrdx.github.io/s/qi.bash) #-lt v1
+## Install
 
-Note, "-lt v1" flag can be added if you want to install the libtorrent v1.2 package version of qBit.  Without the flag, you'll install the default libtorrent v2 package.
+Create a new Debian container, then install `sudo` and `curl` and run updates:
 
-To update the container, you just stop the container, run the script, and restart it.
+```bash
+apt update && apt upgrade -y && apt autoremove -y && apt install -y sudo curl
+```
 
-	systemctl stop qbittorrent.service
-	bash <(curl -sL usrdx.github.io/s/qi.bash)
-	
-If you installed via the old guide, below, you'll need to change one thing when you upgrade, so ignore if you installed via script, but:
+Then install `qbittorrent-nox` using the [qbittorrent-nox-static](https://github.com/userdocs/qbittorrent-nox-static) install script:
 
-	nano /etc/systemd/system/qbittorrent.service
+```bash
+bash <(curl -sL usrdx.github.io/s/qi.bash)
+```
 
-and update the "ExecStart=" line to be "ExecStart=/root/bin/qbittorrent-nox"
+Add `-lt v1` to the end of that command if you want the libtorrent v1.2 build of qBittorrent. Without it, you get the default libtorrent v2 build.
 
-Then reload the daemon and restart the service and you're good-to-go:
+Now you can access the WebUI at `http://ipaddr:8080`
 
-	systemctl daemon-reload
-	systemctl restart qbittorrent.service
+## Updating
 
-Now you can access the WebUI by visiting http://ipaddr:8080
+To update, stop the service, run the script again, and start the service:
 
-________________________________________________________________________________
-All of the below is deprecated now.
+```bash
+systemctl stop qbittorrent.service
+bash <(curl -sL usrdx.github.io/s/qi.bash)
+systemctl start qbittorrent.service
+```
 
-<del>
-Shamelessly stolenfrom: https://wiki.owenyoung.com/qbittorrent-setup-for-debian/
+### If you installed with the old (manual) method below
 
-Create a new Debian container, and install sudo and run updates:
-	
-	apt install sudo && apt update && apt upgrade -y && apt autoremove
+When you upgrade, you'll need to change one thing. Skip this if you installed with the script.
 
-Then: Download, prep, build, and install qBit.
-	
-	wget -qO ~/qbittorrent-nox-static.sh https://git.io/qbstatic 
-	chmod +x ~/qbittorrent-nox-static.sh
+```bash
+nano /etc/systemd/system/qbittorrent.service
+```
 
-#Prep:
+Change the `ExecStart=` line to:
 
-	sudo ~/qbittorrent-nox-static.sh
-#Build:
-	
-	~/qbittorrent-nox-static.sh all
+```ini
+ExecStart=/root/bin/qbittorrent-nox
+```
 
-#Install:
-	
-	sudo ~/qbittorrent-nox-static.sh install
+Then reload systemd and restart the service, and you're good to go:
 
-Configure qBit:
-	
-	mkdir ~/.config/
-	mkdir ~/.config/qBittorrent/ 
-	touch ~/.config/qBittorrent/qBittorrent.conf
-	nano ~/.config/qBittorrent/qBittorrent.conf
+```bash
+systemctl daemon-reload
+systemctl restart qbittorrent.service
+```
 
-And Paste in the below:
-	
-	[LegalNotice]
-	Accepted=true
+---
 
-	[Preferences]
-	WebUI\Port=8080
-	WebUI\HostHeaderValidation=false
+<details>
+<summary>Old manual install method (deprecated, kept for reference)</summary>
 
-Configure qBit as a service by creating the service file first:
-	
-	nano /etc/systemd/system/qbittorrent.service 
+Shamelessly stolen from: <https://wiki.owenyoung.com/qbittorrent-setup-for-debian/>
 
-And then Paste in the below:
-	
-	[Unit]
-	Description=qBittorrent-nox service
-	Wants=network-online.target
-	After=network-online.target nss-lookup.target
+Create a new Debian container, then install `sudo` and run updates:
 
-	[Service]
-	Type=exec
-	ExecStart=/usr/local/bin/qbittorrent-nox
-	Restart=on-failure
-	SyslogIdentifier=qbittorrent-nox
+```bash
+apt install sudo && apt update && apt upgrade -y && apt autoremove
+```
 
-	[Install]
-	WantedBy=multi-user.target
+Download the build script:
 
-Then run the below to reload the services list, enable qbit, and check on the status:
-	
-	systemctl daemon-reload && systemctl enable --now qbittorrent.service && systemctl stop qbittorrent && systemctl start qbittorrent && systemctl restart qbittorrent && systemctl status qbittorrent
+```bash
+wget -qO ~/qbittorrent-nox-static.sh https://git.io/qbstatic
+chmod +x ~/qbittorrent-nox-static.sh
+```
 
-Now you can access the WebUI by visiting http://ipaddr:8080
-</del>
+Prep:
+
+```bash
+sudo ~/qbittorrent-nox-static.sh
+```
+
+Build:
+
+```bash
+~/qbittorrent-nox-static.sh all
+```
+
+Install:
+
+```bash
+sudo ~/qbittorrent-nox-static.sh install
+```
+
+Configure qBittorrent:
+
+```bash
+mkdir -p ~/.config/qBittorrent/
+nano ~/.config/qBittorrent/qBittorrent.conf
+```
+
+And paste in the below:
+
+```ini
+[LegalNotice]
+Accepted=true
+
+[Preferences]
+WebUI\Port=8080
+WebUI\HostHeaderValidation=false
+```
+
+Create the service file:
+
+```bash
+nano /etc/systemd/system/qbittorrent.service
+```
+
+And paste in the below:
+
+```ini
+[Unit]
+Description=qBittorrent-nox service
+Wants=network-online.target
+After=network-online.target nss-lookup.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/qbittorrent-nox
+Restart=on-failure
+SyslogIdentifier=qbittorrent-nox
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then reload systemd, enable and start qBittorrent, and check on it:
+
+```bash
+systemctl daemon-reload && systemctl enable --now qbittorrent.service && systemctl status qbittorrent
+```
+
+Now you can access the WebUI at `http://ipaddr:8080`
+
+</details>

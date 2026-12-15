@@ -1,59 +1,84 @@
-There's a great overall sript at wiki.servarr.com for installing Lidarr, Sonarr, Radarr, Prowlarr, Readarr, and Whisparr...
+# Lidarr
 
-but I'll show the hands-on version here because the big install script doesn't create a CT per app
+Lidarr tracks the music you want and downloads it automatically through your download client.
 
-On a new Debian CT, let's check for updates and install some prereqs:
+There's a great all-in-one script on [wiki.servarr.com](https://wiki.servarr.com) for installing Lidarr, Sonarr, Radarr, Prowlarr, Readarr, and Whisparr, but I'll show the hands-on version here, because the big install script doesn't create a CT per app.
 
-	apt install curl mediainfo sqlite3 libchromaprint-tools
+## Install
 
-Now you have to create a user called "lidarr" and create a home directory for it:
+On a new Debian CT, check for updates and install some prerequisites:
 
-	adduser \
-		--system \
-		--disabled-password \
-		--group media\
-		--home /var/lib/lidarr \
-		lidarr
+```bash
+apt update && apt upgrade -y
+apt install -y curl mediainfo sqlite3 libchromaprint-tools
+```
 
-Now download, uncompress, and move to /opt/:
+Now create a `media` group, and a `lidarr` user in that group with a home directory for Lidarr's data:
 
-	wget --content-disposition 'http://lidarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=x64'
-	tar -xvzf Lidarr*.linux*.tar.gz
-	mv Lidarr/ /opt
-	
-This next part assumes you created the user "lidarr" as above, but you can change "lidarr:media" to "root:root" if you'd like, even though it's less secure.
-We're changing ownership of the directory for permissions.
+```bash
+addgroup media
+adduser \
+	--system \
+	--disabled-password \
+	--ingroup media \
+	--home /var/lib/lidarr \
+	lidarr
+```
 
-	chown -R lidarr:media /opt/Lidarr
+Now download, extract, and move Lidarr to `/opt/`:
 
-Now that Lidarr is installed, we'll make configure a systemd file to let it run in the background and start at boot:
+```bash
+wget --content-disposition 'http://lidarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=x64'
+tar -xvzf Lidarr*.linux*.tar.gz
+mv Lidarr/ /opt
+```
 
-	nano /etc/systemd/system/lidarr.service
-	
-And paste in the below, then exit by hitting "CTRL+X", "Y", "Enter"
+Change ownership of the directory so Lidarr can update itself. This assumes you created the `lidarr` user as above. You can use `root:root` instead if you'd like, even though it's less secure (and then change `User`/`Group` in the service file below to match).
 
-	[Unit]
-	Description=Lidarr Daemon
-	After=syslog.target network.target
-	[Service]
-	User=lidarr
-	Group=media
-	Type=simple
+```bash
+chown -R lidarr:media /opt/Lidarr
+```
 
-	ExecStart=/opt/Lidarr/Lidarr -nobrowser -data=/var/lib/lidarr/
-	TimeoutStopSec=20
-	KillMode=process
-	Restart=on-failure
-	[Install]
-	WantedBy=multi-user.target
-	
-Then reload the daemon, enable the service, and check the status.
+## Run Lidarr as a service
 
-	systemctl -q daemon-reload
-	systemctl enable --now -q lidarr
-	
-And remove the tarball for file space savings:
-	
-	rm Lidarr*.linux*.tar.gz
+Create a systemd service so Lidarr runs in the background and starts at boot:
 
-Now you should be up-and running with Lidarr. Accessing the WebUI should be as simple as visiting http://ipaddr:8686
+```bash
+nano /etc/systemd/system/lidarr.service
+```
+
+Paste in the below, then save and exit with `Ctrl+X`, `Y`, `Enter`:
+
+```ini
+[Unit]
+Description=Lidarr Daemon
+After=syslog.target network.target
+
+[Service]
+User=lidarr
+Group=media
+Type=simple
+ExecStart=/opt/Lidarr/Lidarr -nobrowser -data=/var/lib/lidarr/
+TimeoutStopSec=20
+KillMode=process
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then reload systemd, enable and start the service, and check the status:
+
+```bash
+systemctl -q daemon-reload
+systemctl enable --now -q lidarr
+systemctl status lidarr
+```
+
+And remove the tarball to save space:
+
+```bash
+rm Lidarr*.linux*.tar.gz
+```
+
+Now you should be up and running with Lidarr. Access the WebUI at `http://ipaddr:8686`

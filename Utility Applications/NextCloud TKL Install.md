@@ -1,27 +1,57 @@
-To install NextCloud (or probably OwnCloud), use the TKL installer like a normal LXC but DO NOT start it without enabling Nesting first.
+# Nextcloud (TurnKey Linux Install)
+
+Nextcloud is a self-hosted cloud storage server, similar to Google Drive or OneDrive. The easiest way to get it is the TurnKey Linux (TKL) Nextcloud CT template.
+
+> **Note:** This installs whatever Nextcloud version the TKL template ships with, and there are hurdles to clear before updating it. I know I need to update this section to cover installing the latest Nextcloud.
+
+## Create the container
+
+Download the TKL Nextcloud template and create the LXC like normal (see [SMB Fileserver](<../Network Applications/SMB Fileserver.md>) for how to download a TurnKey template), but **do not start it** until you've enabled Nesting.
 
 This can be done two ways.
-In the GUI, select your LXC, select "Options" then select the "Features" row.  Click the "Edit" button at the top with "Features" highlighted, and check the box to enable "Nesting"
 
-In the CLI, you just edit your config file by:
+**GUI:** Select your LXC, select **Options**, then select the **Features** row. Click **Edit** at the top, and check **Nesting**.
 
-	nano /etc/pve/lxc/####.conf
+**CLI:** Edit the container's config file, where `####` is the CT number:
 
-Where #### is the CT number, and you enable nesting by adding the following line:
-	
-	features: nesting=1 
+```bash
+nano /etc/pve/lxc/####.conf
+```
 
-THEN start the LXC.
-Once you’ve started the lxc, you can find the address of the WebUI address by entering the command:
-	ip addr show 
+and enable nesting by adding the line:
 
-Then go to the WebUI by visiting http://ipaddr and click on the “Admin” user circle in the top-right, go to “Apps” and enable “External Storage Support.”  This will allow you to link NextCloud to any mounted ZFS Datasets you may have.
-Note: I've only been able to access the WebUI by setting up Caddy.
+```text
+features: nesting=1
+```
 
-NOTE: THE ABOVE ONLY INSTALLS THE LATEST ON TKL AND HAS HURDLES TO CLEAR PRIOR TO UPDATING.  I KNOW I NEED TO UPDATE THIS SECTION FOR INSTALLING NEXTCLOUD LATEST-REV
+**Then** start the LXC.
 
-Nextcloud install is located in /srv/nextcloud
+## First login
 
-Running occ commands requires the use of “sudo -u www-data” prior to whatever Nextcloud tells you to use.
+Once the LXC has started, find the WebUI address with:
 
-Like if it says “run ./occ update” then you’d need to run “sudo -u www-data php /srv/nextcloud/occ update” from anywhere or run “sudo -u www-data php occ update” from inside the /srv/nextcloud directory.
+```bash
+ip addr show
+```
+
+Then go to the WebUI at `http://ipaddr`, click the **Admin** user circle in the top-right, go to **Apps**, and enable **External Storage Support**. This lets you link Nextcloud to any ZFS datasets you've mounted into the container.
+
+> **Note:** I've only been able to access the WebUI by setting up [Caddy](<../Network Applications/Caddy.md>).
+
+## Notes
+
+The Nextcloud install is located in `/srv/nextcloud`.
+
+Running `occ` commands requires `sudo -u www-data` in front of whatever Nextcloud tells you to run.
+
+For example, if it says to run `./occ upgrade`, run this from anywhere:
+
+```bash
+sudo -u www-data php /srv/nextcloud/occ upgrade
+```
+
+or this from inside `/srv/nextcloud`:
+
+```bash
+sudo -u www-data php occ upgrade
+```

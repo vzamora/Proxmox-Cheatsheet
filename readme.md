@@ -1,176 +1,75 @@
 # VZamora's Proxmox Cheatsheet
 
-	In most of the guides, code blocks (like this note is in) is used exclusively for things you put in the console.
-	In this guide, I'm just using code blocks as another separator.
-	Everything is still very much a work-in-progress, but most of these will get you a functioning CT.
-	Ones that don't will say so in the guide (usually at the bottom).
+A collection of notes and step-by-step guides for running self-hosted apps on Proxmox VE, mostly as one Debian LXC (container) per app.
 
-## General Proxmox Setup and Notes folder contains the following files:
+Everything is still a work in progress, but most of these will get you a working CT. Guides that don't, or that are out of date, say so at the top.
 
-1- Initial Proxmox Setup:
+## Conventions
 
-	Rough notes on general Proxmox setup
+- Code blocks are things you type into a console. Unless a guide says otherwise, commands are run as `root` inside the container.
+- `ipaddr` means the IP address of your container or VM (find it with `ip addr show`).
+- `XXX`, `####`, `<id>`, etc. are placeholders for your own values, usually the container ID.
+- To save and exit `nano`: `Ctrl+X`, then `Y`, then `Enter`.
+- Download links and version numbers go stale. When a guide `wget`s a specific version, check the project's site for the current one.
 
-LXC Updater - CronTab:
+Status key: ✅ complete and working · 🚧 work in progress / missing steps · ⚠️ outdated, check upstream docs before using
 
-	This guide teaches you how to automatically run updates on all of your containers.  The example script runs updates daily at 2AM.
-	This guide is complete and functioning.
+## General Proxmox Setup and Notes
 
-SSH as 'root' into LXCs:
+| Guide | Description | Status |
+| --- | --- | --- |
+| [Initial Proxmox Setup](<General Proxmox Setup and Notes/1- Initial Proxmox Setup.md>) | Rough notes on general Proxmox setup (repositories, templates). | 🚧 |
+| [LXC Updater - CronTab](<General Proxmox Setup and Notes/LXC Updater - CronTab.md>) | Automatically update all of your containers. The example runs daily at 2 AM. | ✅ |
+| [SSH as 'root' into LXCs](<General Proxmox Setup and Notes/SSH as 'root' into LXCs.md>) | Getting a shell in your containers, and allowing SSH as root. | ✅ |
+| [USB Passthrough Notes](<General Proxmox Setup and Notes/USB Passthrough Notes.md>) | Notes (not really a guide) on passing USB devices to containers. For the "I'm starting to feel confident in the CLI" crowd. | 🚧 |
+| [ZFS Info](<General Proxmox Setup and Notes/ZFS Info.md>) | Mounting ZFS datasets into containers, checking pool status, moving data, and replacing drives. | ✅ |
 
-	Notes/guide on how to SSH into your LXCs as root.
-	This guide is complete and functioning.
-
-USB Passthrough Notes
-	
-	Notes on passing-through USB devices to containers.  This very much isn't a guide, just a bunch of notes I compiled.
-	You can scrape together a "guide" from this, but I'm not confident enough in it to do a pretty/good version yet.
-	I consider this guide for the "I'm starting to feel confident in CLI" crowd.
-
-ZFS Info:
-
-	General information on ZFS setup, checking status, and handling large amounts of data.
-	
 ## Media Applications
 
-Overall, this folder is for guides/information pertaining to media and management on your home network.
+Media and media management on your home network.
 
-Bazarr
-
-	Subtitles downloader/finder, links with Sonarr and Radarr.
-	This guide is complete and functioning
-	
-Jackett
-
-	Connects qBit to torrent trackers.
-	This guide is complete and functioning
-	
-Jellyfin
-
-	Media server, similar to Plex.
-	This guide is complete and functioning
-	
-Plex
-
-	Media server, similar to Jellyfin but with more devices supported natively.
-	This guide is complete and functioning
-	
-Prowlarr
-
-	Connects qBit to torrent trackers, similar to Jackett.
-	This guide is complete and functioning
-	
-Radarr
-
-	Movies - Can track upcoming/wanted movies and download automatically with qBit.
-	This guide is complete and functioning
-	
-Sonarr
-
-	Shows - Can track upcoming/wanted shows and download automatically with qBit.
-	This guide is complete and functioning
-	
-qBittorrent LXC
-	
-	Bittorrent Client with WebUI and RSS feed compatibility.
-	This guide is complete and functioning
-	
+| Guide | Description | Status |
+| --- | --- | --- |
+| [Bazarr](<Media Applications/Bazarr.md>) | Subtitle downloader/finder; links with Sonarr and Radarr. | ✅ |
+| [Jackett](<Media Applications/Jackett.md>) | Connects qBittorrent to torrent trackers. | ✅ |
+| [Jellyfin](<Media Applications/Jellyfin.md>) | Free media server, similar to Plex. | ✅ |
+| [Lidarr](<Media Applications/Lidarr.md>) | Music: tracks wanted artists/albums and downloads them automatically. | ✅ |
+| [Plex](<Media Applications/Plex.md>) | Media server, similar to Jellyfin, with more devices supported natively. | ✅ |
+| [Prowlarr](<Media Applications/Prowlarr.md>) | Indexer manager for the *arr apps, similar to Jackett. | ✅ |
+| [qBittorrent LXC](<Media Applications/qBittorrent LXC.md>) | BitTorrent client with a WebUI and RSS feed support. | ✅ |
+| [Radarr](<Media Applications/Radarr.md>) | Movies: tracks upcoming/wanted movies and downloads them automatically. | ✅ |
+| [Sonarr](<Media Applications/Sonarr.md>) | Shows: tracks upcoming/wanted shows and downloads them automatically. | ⚠️ |
 
 ## Network Applications
 
-Overall, this folder is for guides/information pertaining to Network Apps/Utilities, both LAN and WAN.
+Network apps and utilities, both LAN and WAN.
 
-Caddy
+| Guide | Description | Status |
+| --- | --- | --- |
+| [Caddy](<Network Applications/Caddy.md>) | Web server and reverse proxy with automatic HTTPS. Use it to reach your self-hosted apps from outside your LAN. | ✅ |
+| [OPNsense](<Network Applications/OpnSense.md>) | FOSS router/firewall OS, run as a VM for a full dedicated router. | ✅ |
+| [Pi-hole](<Network Applications/PiHole.md>) | Whole-network ad blocking. | ✅ |
+| [SMB Fileserver](<Network Applications/SMB Fileserver.md>) | Gives computers on your LAN access to the bulk storage on your Proxmox machine. | ✅ |
+| [TP-Link Omada Controller](<Network Applications/TP Link Omada Controller.md>) | Manage TP-Link Omada access points. | ⚠️ |
 
-	Very powerful web-server and HTTPS/TLS Deployment Solution.
-	Follow this guide to allow you to access your self-hosted apps from outside your LAN.
-	This guide is complete and functioning.
-	
-OpnSense
-
-	OPNSense is an incredibly powerful FOSS router OS.
-	You can follow this guide to run a full dedicated router on your home network.
-	This guide is complete and functioning.
-
-PiHole
-
-	PiHole is a great whole-network ad-blocking program.
-	This guide is complete and functioning.
-	
-SMB Fileserver
-
-	This gives computers on your LAN access to your bulk data storage hosted on your Proxmox machine.
-	This guide is complete and functioning.
-
-TP Link Omada Controller
-
-	The Omada Controller lets you use TP Link Omada Access Points on your network
-	This guide is complete and functioning.
-	
 ## Utility Applications
 
-Overall, this folder is for guides/information pertaining to other general applications that didn't have a specific home.
+Other applications that didn't have a specific home.
 
-Docker and Portainer in CT
-
-	This guide will set-up Docker and Portainer in an LXC on Proxmox.
-	Docker is *like* a Container-manager, but some things are much easier to install/manage in Docker than manually via LXC.
-	This guide is complete and functioning.
-
-Duplicati
-
-	Duplicati is a good-but-not-great encrypted backup tool that can connect to lots of backup destinations.
-	I have had some issues with it, but it's a fairly stable backup solution that can backup to Google Drive.
-	This guide is complete and functioning.
-
-Flame Dashboard
-
-	I can't recommend this solution, but Flame is a dashboard primarily designed for your self-hosted apps.
-	This guide is complete and functioning.
-	I recommend using Heimdall or Organizr instead.
-
-Grocy
-
-	Grocy is a self-hosted ERP system, specifically designed around Grocery management.
-	This guide is complete and functioning.
-
-Guacamole
-
-	Apache Guacamole is a clientless remote desktop gateway.
-	It allows remote connection to all of your computers in one place.
-	It supports standard protocols like VNC, RDP, and SSH.
-	This guide is complete and functioning.
-
-Heimdall
-
-	Heimdall is a dashboard primarily designed for your self-hosted apps.
-	This guide is mostly complete and functioning, but is missing one step I haven't been able to track down yet.
-
-Home Assistant OS
-
-
-
-NextCloud Manual Install (wip)
-
-	NextCloud is a self-hosted cloud storage server similar to Google Drive or OneDrive.
-	This guide is mostly complete and functioning, but has proven to be a bit inconsistent on the pre-reqs.
-
-NextCloud TKL Install
-
-	NextCloud is a self-hosted cloud storage server similar to Google Drive or OneDrive.
-	This guide is mostly complete and functioning, but has proven to be a bit inconsistent on the requirements for updating.
-
-OctoPrint
-
-	VM for connecting to 3D Printers via USB.  This replaces needing a dedicated Raspberry Pi for wirelessly mana
-	This guide is complete and functioning.
-
-Organizr
-
-	Organizr is a dashboard primarily designed for your self-hosted apps.
-	This guide is mostly complete and functioning, but is missing one step I haven't been able to track down yet.
-
-VaultWarden
-	
-	Self-hosted password management Vault for BitWarden.
-	This guide is complete and functioning.
+| Guide | Description | Status |
+| --- | --- | --- |
+| [Docker and Portainer in CT](<Utility Applications/Docker and Portainer in CT.md>) | Docker and Portainer in an LXC. Some things are much easier to install and manage in Docker than manually in an LXC. | ✅ |
+| [Docker and Portainer in VM](<Utility Applications/Docker and Portainer in VM.md>) | Docker and Portainer in an Ubuntu-based VM. | ✅ |
+| [Duplicati](<Utility Applications/Duplicati.md>) | Encrypted backups to lots of destinations, including Google Drive. Good, not great; I've had some issues with it, but it's fairly stable. | ✅ |
+| [Flame Dashboard](<Utility Applications/Flame Dashboard.md>) | Dashboard for your self-hosted apps. Not recommended; use Heimdall or Organizr instead. | 🚧 |
+| [GPU Passthrough to LXC](<Utility Applications/GPU Passthrough to LXC.md>) | Share an NVIDIA GPU from the host with a container (transcoding, Frigate, etc.). | ✅ |
+| [Grocy](<Utility Applications/Grocy.md>) | Self-hosted ERP system built around grocery and household management. | ✅ |
+| [Guacamole](<Utility Applications/Guacamole.md>) | Clientless remote desktop gateway: VNC, RDP, and SSH to all your computers from a browser. | ⚠️ |
+| [Heimdall](<Utility Applications/Heimdall.md>) | Dashboard for your self-hosted apps. Missing one step I haven't tracked down yet. | 🚧 |
+| [Home Assistant OS](<Utility Applications/Home Assistant OS.md>) | Home automation platform, installed as a VM with a helper script. | ✅ |
+| [Network UPS Tools (NUT)](<Utility Applications/Network UPS Tools (NUT).md>) | Monitor your UPS, shut down cleanly on low battery, and report to Home Assistant. | ✅ |
+| [NextCloud Manual Install (wip)](<Utility Applications/NextCloud Manual Install (wip).md>) | Self-hosted cloud storage, like Google Drive or OneDrive. Has been a bit inconsistent on the prerequisites. | 🚧 |
+| [NextCloud TKL Install](<Utility Applications/NextCloud TKL Install.md>) | Nextcloud from the TurnKey Linux template. Has hurdles to clear before updating. | 🚧 |
+| [OctoPrint](<Utility Applications/OctoPrint.md>) | VM for controlling 3D printers over USB; replaces a dedicated Raspberry Pi. | ✅ |
+| [Organizr](<Utility Applications/Organizr.md>) | Dashboard for your self-hosted apps. Missing one step I haven't tracked down yet. | 🚧 |
+| [Vaultwarden](<Utility Applications/VaultWarden.md>) | Self-hosted password vault for the Bitwarden apps. | ✅ |

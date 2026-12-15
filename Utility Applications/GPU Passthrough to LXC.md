@@ -1,97 +1,148 @@
-Currently, these are just notes as I haven't gotten it working yet.  Most of this is stolen from a combination of [TheOrangeOne](https://theorangeone.net/posts/lxc-nvidia-gpu-passthrough/), and [Craft Computing's vGPU Guide](https://www.youtube.com/redirect?event=video_description&redir_token=QUFFLUhqbGFYUXhMWU92bmNNbTZZRU0zRnhKRGZ4Xzktd3xBQ3Jtc0tsNjA1cnBCYVVIVDRNZ3ExMFpFN0dJVzZhUUV2cHZXbU5OVUxDSXZudEZDVkdVTFluYWQwVEFSZV9naXNsNi1MZHhYSHJRTTJhbDE4LWdzaHk5dnpHdG8wNFh4RmIxaExDLUtreHRRRF9ESzdSLVVTYw&q=https%3A%2F%2Fdrive.google.com%2Fdrive%2Ffolders%2F1KHf-vxzUCGqsWZWOW0bXCvMhXh5EJxQl%3Fusp%3Dsharing&v=jTXPMcBqoi8).
+# NVIDIA GPU Passthrough to an LXC
 
-In Proxmox, install the latest Nvidia drivers.  At the time of writing, the file name is "NVIDIA-Linux-x86_64-525.60.13.run"
+How to share an NVIDIA GPU from the Proxmox host with an LXC (e.g. for Plex/Jellyfin transcoding or Frigate NVR).
 
-Do this by going to [the Nvidia website](https://www.nvidia.com/download/index.aspx?lang=en-us) and downloading the latest.
+Most of this is stolen from a combination of [TheOrangeOne](https://theorangeone.net/posts/lxc-nvidia-gpu-passthrough/) and [Craft Computing's vGPU guide](https://www.youtube.com/watch?v=jTXPMcBqoi8).
 
-While you can use wget in Proxmox, I recommend downloading to your client computer and using WINSCP (or similar) to transfer it to /root/ in Proxmox.  This is because it is CRITICAL that everything be running the same version of the driver.
+## On the Proxmox host
 
-Next, run the following to make the .run file executable and then run it:
+### Install the driver
 
-	chmod +x NVIDIA*.run
-	./NVIDIA------.run --dkms
-  
-Now you need to set linux to load drivers on boot.  To do this, run:
+Download the latest NVIDIA driver from [the NVIDIA website](https://www.nvidia.com/download/index.aspx?lang=en-us). At the time of writing, the file was `NVIDIA-Linux-x86_64-525.60.13.run`.
 
-	nano /etc/modules-load.d/modules.conf
+You can `wget` it on Proxmox, but I recommend downloading it to your client computer and using WinSCP (or similar) to copy it to `/root/` on Proxmox. It is **critical** that the host and the container run exactly the same driver version, so you'll want to keep this exact file.
 
-and paste into it the below:
+The installer builds a kernel module, so make sure the kernel headers and build tools are installed first:
 
-	# Nvidia modules
-	nvidia
-	nvidia_uvm
+```bash
+apt install -y build-essential dkms proxmox-headers-$(uname -r)
+```
 
-Then update initramfs with:
+(On older Proxmox versions, the headers package is `pve-headers-$(uname -r)`.)
 
-	update-initramfs -u -k all
-	
-The final step is to add a udev rule to create the required device files for the nvidia driver, which for reasons aren’t created automatically. This is done in the /etc/udev/rules.d/70-nvidia.rules file:
+Then make the `.run` file executable and run it:
 
-	KERNEL=="nvidia", RUN+="/bin/bash -c '/usr/bin/nvidia-smi -L && /bin/chmod 666 /dev/nvidia*'"
-	KERNEL=="nvidia_uvm", RUN+="/bin/bash -c '/usr/bin/nvidia-modprobe -c0 -u && /bin/chmod 0666 /dev/nvidia-uvm*'"
-	SUBSYSTEM=="module", ACTION=="add", DEVPATH=="/module/nvidia", RUN+="/usr/bin/nvidia-modprobe -m"
+```bash
+chmod +x NVIDIA*.run
+./NVIDIA*.run --dkms
+```
 
+### Load the modules at boot
 
-Reboot and run "nvidia-smi" to see if something comes up.  It should look like this: (note the version number is 510.x - that version is actually too old to work appropriately with Frigate NVR, so please use a newer version - I believe it requires 525.x or higher)
+```bash
+nano /etc/modules-load.d/modules.conf
+```
 
-![image](https://user-images.githubusercontent.com/449075/201356065-7398355f-10dc-4f66-a8c2-eab5802933a0.png)
+Paste in:
 
-Congrats, Proxmox can now see/use the GPU.  Don't get too excited, though, you're not even that close.
+```text
+# Nvidia modules
+nvidia
+nvidia_uvm
+```
 
-Now, run:
+Then update the initramfs:
 
-	ls -l /dev/nvidia*
+```bash
+update-initramfs -u -k all
+```
 
-and you should get an output similar to the below:
+### Create the device files
 
-	crw-rw-rw- 1 root root 195, 254 Dec 22 20:51 /dev/nvidia-modeset
-	crw-rw-rw- 1 root root 243,   0 Dec 22 20:51 /dev/nvidia-uvm
-	crw-rw-rw- 1 root root 243,   1 Dec 22 20:51 /dev/nvidia-uvm-tools
-	crw-rw-rw- 1 root root 195,   0 Dec 22 20:51 /dev/nvidia0
-	crw-rw-rw- 1 root root 195, 255 Dec 22 20:51 /dev/nvidiactl
-	
-If you don't see those files, something likely got loaded wrong.  Go back and make sure yo udidn't miss a step.
+The final step on the host is a udev rule that creates the device files the NVIDIA driver needs, which for some reason aren't created automatically:
 
-Now, look at the first number after "root root" - this is your device's "major number."  You'll need 195 and 243 in the example above.
+```bash
+nano /etc/udev/rules.d/70-nvidia.rules
+```
 
-Now we need to give your LXC access and mount it somewhere, so
+Paste in:
 
-	nano /etc/pve/lxc/<id>.conf
-	
-And Paste the following into the bottom:
+```text
+KERNEL=="nvidia", RUN+="/bin/bash -c '/usr/bin/nvidia-smi -L && /bin/chmod 666 /dev/nvidia*'"
+KERNEL=="nvidia_uvm", RUN+="/bin/bash -c '/usr/bin/nvidia-modprobe -c0 -u && /bin/chmod 0666 /dev/nvidia-uvm*'"
+SUBSYSTEM=="module", ACTION=="add", DEVPATH=="/module/nvidia", RUN+="/usr/bin/nvidia-modprobe -m"
+```
 
-	# Allow cgroup access
-	lxc.cgroup2.devices.allow: c 195:* rwm
-	lxc.cgroup2.devices.allow: c 243:* rwm
+Reboot, and run `nvidia-smi` to see if the GPU shows up. It should look like this:
 
-	# Pass through device files
-	lxc.mount.entry: /dev/nvidia0 dev/nvidia0 none bind,optional,create=file
-	lxc.mount.entry: /dev/nvidiactl dev/nvidiactl none bind,optional,create=file
-	lxc.mount.entry: /dev/nvidia-uvm dev/nvidia-uvm none bind,optional,create=file
-	lxc.mount.entry: /dev/nvidia-modeset dev/nvidia-modeset none bind,optional,create=file
-	lxc.mount.entry: /dev/nvidia-uvm-tools dev/nvidia-uvm-tools none bind,optional,create=file
+![nvidia-smi output on the host](https://user-images.githubusercontent.com/449075/201356065-7398355f-10dc-4f66-a8c2-eab5802933a0.png)
 
-Now restart your container, and you've got an Nvidia GPU in it!!
+> **Note:** The screenshot shows driver 510.x. That version is too old for Frigate NVR, so use a newer one; I believe Frigate needs 525.x or higher.
 
-Now it gets fun and picky.....your container still doesn't have any drivers installed.
+Congrats, Proxmox can now see and use the GPU. Don't get too excited, though; you're not that close yet.
 
-Remember that driver we downloaded to our client instead of using wget?  Now's the time to use it!  If you ran wget, just make sure you're using the exact same link.  Either way, have the driver .run file in /root and make sure you install it without kernel modules.
+### Find the device numbers
 
-	chmod +x NVIDIA*.run
-	./NVIDIA*.run --no-kernel-module
+Run:
 
-This will likely throw errors referencing something like X.Org and libglvnd
+```bash
+ls -l /dev/nvidia*
+```
 
-Install these by running:
+You should get output similar to this:
 
-	apt install libglvnd-dev xorg-dev
+```text
+crw-rw-rw- 1 root root 195, 254 Dec 22 20:51 /dev/nvidia-modeset
+crw-rw-rw- 1 root root 243,   0 Dec 22 20:51 /dev/nvidia-uvm
+crw-rw-rw- 1 root root 243,   1 Dec 22 20:51 /dev/nvidia-uvm-tools
+crw-rw-rw- 1 root root 195,   0 Dec 22 20:51 /dev/nvidia0
+crw-rw-rw- 1 root root 195, 255 Dec 22 20:51 /dev/nvidiactl
+```
 
-Now re-run the drivers:
+If you don't see those files, something probably got loaded wrong. Go back and make sure you didn't miss a step.
 
-	./NVIDIA*.run --no-kernel-module
-	
+The first number after `root root` is the device's **major number**. In the example above, you need `195` and `243`. Yours may differ (especially the `nvidia-uvm` one).
+
+### Give the container access
+
+Edit the container's config:
+
+```bash
+nano /etc/pve/lxc/<id>.conf
+```
+
+And paste the following at the bottom, using your major numbers:
+
+```text
+# Allow cgroup access
+lxc.cgroup2.devices.allow: c 195:* rwm
+lxc.cgroup2.devices.allow: c 243:* rwm
+
+# Pass through device files
+lxc.mount.entry: /dev/nvidia0 dev/nvidia0 none bind,optional,create=file
+lxc.mount.entry: /dev/nvidiactl dev/nvidiactl none bind,optional,create=file
+lxc.mount.entry: /dev/nvidia-uvm dev/nvidia-uvm none bind,optional,create=file
+lxc.mount.entry: /dev/nvidia-modeset dev/nvidia-modeset none bind,optional,create=file
+lxc.mount.entry: /dev/nvidia-uvm-tools dev/nvidia-uvm-tools none bind,optional,create=file
+```
+
+Now restart your container, and you've got an NVIDIA GPU in it!
+
+## In the container
+
+Now it gets fun and picky: the container still doesn't have any drivers installed.
+
+Remember the driver you downloaded to your client instead of using `wget`? Now's the time to use it. (If you used `wget`, make sure you use the exact same link.) Copy the `.run` file to `/root` in the container and install it **without** the kernel module:
+
+```bash
+chmod +x NVIDIA*.run
+./NVIDIA*.run --no-kernel-module
+```
+
+This will likely throw errors referencing something like X.Org and libglvnd. Install those:
+
+```bash
+apt install -y libglvnd-dev xorg-dev
+```
+
+Then re-run the driver installer:
+
+```bash
+./NVIDIA*.run --no-kernel-module
+```
+
 And reboot the container.
 
-Now run the same "nvidia-smi" line as above and you should get the same looking output where it lists driver version, cuda version, utilization, etc.
+Now run `nvidia-smi` in the container, and you should get the same kind of output as on the host, listing the driver version, CUDA version, utilization, etc.
 
-Congratulations, you've now got your GPU set up to be able to be utilized by your LXC.
+Congratulations, your GPU is now usable by your LXC.

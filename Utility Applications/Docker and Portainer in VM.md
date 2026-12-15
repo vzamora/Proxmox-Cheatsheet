@@ -1,62 +1,78 @@
-Create a new Ubuntu-based VM, I'm using Lubuntu for the lower-weight UX and same overall output.
+# Docker and Portainer in a VM
 
-Install some necessary dependencies:
-	
-	sudo apt-get update && apt-get upgrade -y && apt-get autoremove
-	
-	sudo apt-get install apt-transport-https ca-certificates curl gnupg lsb-release
+Create a new Ubuntu-based VM. I'm using Lubuntu for the lighter-weight desktop; the result is the same.
 
-Now add the repository by adding the Docker GPG key and then adding the repository:
+## Install Docker
 
-	sudo apt-get install curl
+Update and install some dependencies:
 
-	curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
-	
-	echo "deb [arch=amd64 signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+```bash
+sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get autoremove -y
+sudo apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release
+```
+
+Add Docker's GPG key and the Docker repository:
+
+```bash
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+```
 
 And now it's time to install Docker!
 
-	sudo apt-get update
-	
-	sudo apt-get install docker-ce docker-ce-cli containerd.io -y
-	
-Now add your user to the Docker group.  $USER below is the username you want to add to the Docker group.  In most cases, it'll be everything you see before the "@" symbol in your Terminal
+```bash
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io
+```
 
-	sudo usermod -aG docker $USER
-	
-Now check that it installed correctly by running the below.  You should get an output telling you the version number:
+Add your user to the `docker` group. `$USER` is filled in automatically with your username (everything before the `@` in your terminal prompt):
 
-	docker version
-	
-If you get an error talking about "Got permission denied while trying to connect to the docker daemon socket at unix:...." at the bottom of your version output,
-check to make sure you're in the right group by running:
+```bash
+sudo usermod -aG docker $USER
+```
 
-	grep docker /etc/group
-	
-and checking for docker:<zero-width space>x:998:$USER.  As long as that's there, you can run:
+Check that it installed correctly. You should get output with the version number:
 
-	newgrp docker
-	
-Now try and run "docker version" again and see if you get a slightly longer output with no error at the bottom.
-	
-____________________________________________________________________________________
+```bash
+docker version
+```
 
-Now we can get on to Portainer.
+If you get an error at the bottom like `Got permission denied while trying to connect to the docker daemon socket at unix:...`, check that you're in the right group:
 
-Firstly, you'll want to create a database location
+```bash
+grep docker /etc/group
+```
 
-	docker volume create portainer_data
-	
-Then download and install the Portainer Server Container.  I'm downloading the Community Edition, below:
+and look for something like `docker:x:998:yourusername`. As long as that's there, run:
 
-	docker run -d -p 8000:8000 -p 9443:9443 --name portainer --restart=always -v /var/run/docker.sock:/var/run/docker.sock -v portainer_data:/data portainer/portainer-ce:latest
-	
-This will take a while, but be worth it.  It'll look for the files locally, fail, then go to the internet to find them. It'll install and run.
+```bash
+newgrp docker
+```
+
+Now run `docker version` again; you should see a slightly longer output with no error at the bottom.
+
+## Install Portainer
+
+First, create a volume for Portainer's database:
+
+```bash
+docker volume create portainer_data
+```
+
+Then download and run the Portainer Server container. I'm using the Community Edition:
+
+```bash
+docker run -d -p 8000:8000 -p 9443:9443 --name portainer --restart=always -v /var/run/docker.sock:/var/run/docker.sock -v portainer_data:/data portainer/portainer-ce:latest
+```
+
+This will take a while, but it's worth it. Docker looks for the image locally, doesn't find it, downloads it, and runs it.
 
 Now see if Docker has any containers running:
 
-	docker ps
+```bash
+docker ps
+```
 
-and you should get an ouptut that lists "portainer/portainer-ce:latest" as an image that's running.
+You should see `portainer/portainer-ce:latest` listed as a running image.
 
-Now you can log into your Portainer GUI on your Lubuntu VM by visiting https://localhost:9443 OR on another machine by going to https://ip.of.lubuntu.vm:9443
+Now you can log into Portainer from the VM at `https://localhost:9443`, or from another machine at `https://ip.of.the.vm:9443`
